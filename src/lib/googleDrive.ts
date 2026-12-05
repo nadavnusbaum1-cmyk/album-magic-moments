@@ -70,18 +70,25 @@ async function loadPicker(): Promise<void> {
 async function pickFolder(token: string): Promise<string | null> {
   await loadPicker();
   const apiKey = import.meta.env.VITE_GOOGLE_API_KEY as string;
-  return new Promise((resolve) => {
-    const view = new window.google.picker.DocsView(window.google.picker.ViewId.FOLDERS)
-      .setSelectFolderEnabled(true)
-      .setMimeTypes("application/vnd.google-apps.folder");
-    const picker = new window.google.picker.PickerBuilder()
+  const P = window.google.picker;
+  return new Promise((resolve, reject) => {
+    // Show photos AND folders so the gallery isn't confusingly "empty" inside a
+    // folder, but still let the user select a folder (highlight it, then Select).
+    const view = new P.DocsView(P.ViewId.DOCS_IMAGES_AND_VIDEOS)
+      .setIncludeFolders(true)
+      .setSelectFolderEnabled(true);
+    const picker = new P.PickerBuilder()
       .addView(view)
+      .setTitle("Pick the event folder (tap it once, then Select)")
       .setOAuthToken(token)
       .setDeveloperKey(apiKey)
-      .setCallback((data: { action: string; docs?: { id: string }[] }) => {
-        const a = data.action;
-        if (a === window.google.picker.Action.PICKED) resolve(data.docs?.[0]?.id || null);
-        else if (a === window.google.picker.Action.CANCEL) resolve(null);
+      .setCallback((data: { action: string; docs?: { id: string; type?: string; mimeType?: string }[] }) => {
+        if (data.action === P.Action.PICKED) {
+          const doc = data.docs?.[0];
+          const isFolder = !!doc && (doc.type === "folder" || doc.mimeType === "application/vnd.google-apps.folder");
+          if (isFolder) resolve(doc!.id);
+          else reject(new Error("Please pick a folder (tap it once to highlight it), not a single photo"));
+        } else if (data.action === P.Action.CANCEL) resolve(null);
       })
       .build();
     picker.setVisible(true);
