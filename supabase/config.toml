@@ -1,5 +1,8 @@
 project_id = "hasuohhrpwqwiwmnftsc"
 
+[functions.gdrive]
+verify_jwt = false
+
 [functions.register-guest]
 verify_jwt = false
 

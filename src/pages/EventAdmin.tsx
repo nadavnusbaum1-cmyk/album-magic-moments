@@ -13,6 +13,7 @@ import { ArrowLeft, Upload, Image as ImageIcon, Settings, Trash2, ExternalLink, 
 import { Mori } from "@/components/Mori";
 import { DateField } from "@/components/DateField";
 import { googlePhotosEnabled, importFromGooglePhotos, type GPhotosProgress } from "@/lib/googlePhotos";
+import { driveImportEnabled, drivePickerEnabled, importFromDriveLink, importFromDrivePicker, type DriveProgress } from "@/lib/googleDrive";
 import { QRCodeSVG } from "qrcode.react";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -90,6 +91,9 @@ export default function EventAdmin() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, errors: 0, skipped: 0 });
   const [gphotos, setGphotos] = useState<GPhotosProgress | null>(null);
+  // Google Drive import
+  const [driveUrl, setDriveUrl] = useState("");
+  const [drive, setDrive] = useState<DriveProgress | null>(null);
 
   // Gallery
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -297,6 +301,23 @@ export default function EventAdmin() {
     } catch (e) { toast.error(e instanceof Error ? e.message : t("failed")); }
     finally { setGphotos(null); }
   };
+
+  const runDriveImport = async (run: () => Promise<File[]>) => {
+    setDrive({ phase: "auth" });
+    try {
+      const imported = await run();
+      if (imported.length) {
+        setFiles((prev) => [...prev, ...imported]);
+        setDriveUrl("");
+        toast.success(t("gdrive_added", { n: imported.length }));
+      } else {
+        toast.info(t("gdrive_none"));
+      }
+    } catch (e) { toast.error(e instanceof Error ? e.message : t("failed")); }
+    finally { setDrive(null); }
+  };
+  const importDriveLink = () => runDriveImport(() => importFromDriveLink(driveUrl, (p) => setDrive(p)));
+  const importDrivePicker = () => runDriveImport(() => importFromDrivePicker((p) => setDrive(p)));
 
   const deleteEvent = async () => {
     if (!id) return;
@@ -729,6 +750,44 @@ export default function EventAdmin() {
                 {uploading ? t("processing") : `${t("upload_files", { n: files.length || "" })} ${t("upload_to", { folder: uploadSourceLabel })}`}
               </Button>
             </Card>
+
+            {driveImportEnabled() && (
+              <Card className="p-6 space-y-3 mt-4">
+                <div>
+                  <h2 className="text-lg font-medium flex items-center gap-2"><FolderOpen className="w-5 h-5 text-primary" /> {t("gdrive_title")}</h2>
+                  <p className="text-xs text-muted-foreground mt-1">{t("gdrive_desc")}</p>
+                </div>
+
+                {/* A: paste a shared-folder link */}
+                <Input placeholder={t("gdrive_url_placeholder")} value={driveUrl}
+                  onChange={(e) => setDriveUrl(e.target.value)} disabled={!!drive || uploading} dir="ltr" />
+                <Button onClick={importDriveLink} disabled={!driveUrl.trim() || !!drive || uploading} className="w-full gap-2">
+                  {drive ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderOpen className="w-4 h-4" />} {t("gdrive_import_link")}
+                </Button>
+
+                {/* B: connect & pick a folder */}
+                {drivePickerEnabled() && (
+                  <>
+                    <div className="flex items-center gap-3 my-1"><div className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">{t("or")}</span><div className="h-px flex-1 bg-border" /></div>
+                    <Button type="button" variant="outline" onClick={importDrivePicker} disabled={!!drive || uploading} className="w-full gap-2">
+                      {drive ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />} {t("gdrive_pick")}
+                    </Button>
+                  </>
+                )}
+
+                {drive && (
+                  <p className="text-xs text-muted-foreground flex items-center justify-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    {drive.phase === "downloading"
+                      ? t("gdrive_downloading", { done: drive.done ?? 0, total: drive.total ?? 0 })
+                      : drive.phase === "listing" ? t("gdrive_listing")
+                      : drive.phase === "picking" ? t("gdrive_picking")
+                      : t("gdrive_connecting")}
+                  </p>
+                )}
+                <p className="text-[11px] text-muted-foreground/80">{t("gdrive_note")}</p>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="all">
