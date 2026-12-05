@@ -5,7 +5,6 @@ import { Heart, Download, Loader2, ArrowLeft, CheckSquare, Square, X, ExternalLi
 import { toast } from "sonner";
 import { downloadOne, preloadDownloadFile, preloadDownloadFiles, saveManyToGallery, isAbortError, isMobile } from "@/lib/download";
 import { Lightbox } from "@/components/Lightbox";
-import { FloatingLanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Mori } from "@/components/Mori";
 import { useI18n } from "@/lib/i18n";
 
@@ -83,7 +82,6 @@ const Album = () => {
 
   return (
     <div className="min-h-screen" style={{ background: "var(--gradient-soft)" }}>
-      <FloatingLanguageSwitcher />
       {data.event?.slug && (
         <div className="px-6 pt-4">
           <Link to={`/e/${data.event.slug}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
